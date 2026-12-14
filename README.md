@@ -316,11 +316,11 @@ Potential improvements include:
 
 ---
 
-## Author
+## Authors
 
 **Pavan Badiger**, **Manjunath Neeli**, **Parasharam Vaddar**
 
-Developer of CineBook.
+Developers of CineBook.
 
 ---
 
