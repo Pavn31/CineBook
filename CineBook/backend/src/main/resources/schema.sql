@@ -1,0 +1,155 @@
+-- CineBook database schema (MariaDB 10.6+ / MySQL 8+)
+CREATE DATABASE IF NOT EXISTS cenibook CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE cenibook;
+
+CREATE TABLE IF NOT EXISTS users (
+  id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  full_name VARCHAR(120) NOT NULL,
+  email VARCHAR(150) NOT NULL UNIQUE,
+  mobile VARCHAR(24) NOT NULL UNIQUE,
+  password_hash VARCHAR(255) NOT NULL,
+  role VARCHAR(20) NOT NULL DEFAULT 'CUSTOMER',
+  enabled BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS movies (
+  id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  tmdb_id BIGINT NULL UNIQUE,
+  title VARCHAR(200) NOT NULL,
+  original_title VARCHAR(200) NULL,
+  overview TEXT NULL,
+  poster_path TEXT NULL,
+  backdrop_path TEXT NULL,
+  release_date DATE NULL,
+  runtime INT NULL,
+  vote_average DECIMAL(4,2) NULL,
+  vote_count INT NULL,
+  popularity DECIMAL(12,4) NULL,
+  genres_json JSON NULL,
+  original_language VARCHAR(12) NULL,
+  trailer_key VARCHAR(255) NULL,
+  active BOOLEAN NOT NULL DEFAULT TRUE,
+  catalog_category VARCHAR(20) NULL,
+  created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+  INDEX idx_movies_popularity (popularity)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS cinemas (
+  id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(180) NOT NULL,
+  address TEXT NOT NULL,
+  city VARCHAR(100) NOT NULL,
+  latitude DOUBLE NULL,
+  longitude DOUBLE NULL,
+  published BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+  INDEX idx_cinemas_city (city),
+  INDEX idx_cinemas_location (latitude, longitude)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS screens (
+  id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  cinema_id BIGINT NOT NULL,
+  name VARCHAR(100) NOT NULL,
+  capacity INT NOT NULL DEFAULT 144,
+  created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+  CONSTRAINT fk_screens_cinema FOREIGN KEY (cinema_id) REFERENCES cinemas(id) ON DELETE CASCADE,
+  INDEX idx_screens_cinema (cinema_id)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS seats (
+  id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  screen_id BIGINT NOT NULL,
+  seat_number VARCHAR(10) NOT NULL,
+  section VARCHAR(30) NOT NULL DEFAULT 'STANDARD',
+  created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+  CONSTRAINT fk_seats_screen FOREIGN KEY (screen_id) REFERENCES screens(id) ON DELETE CASCADE,
+  UNIQUE KEY uq_screen_seat (screen_id, seat_number),
+  INDEX idx_seats_screen (screen_id)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS shows (
+  id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  movie_id BIGINT NOT NULL,
+  screen_id BIGINT NOT NULL,
+  show_date DATE NOT NULL,
+  show_time TIME NOT NULL,
+  price_paise INT NOT NULL,
+  published BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+  CONSTRAINT fk_shows_movie FOREIGN KEY (movie_id) REFERENCES movies(id),
+  CONSTRAINT fk_shows_screen FOREIGN KEY (screen_id) REFERENCES screens(id),
+  INDEX idx_shows_movie_date (movie_id, show_date, published),
+  INDEX idx_shows_screen_date (screen_id, show_date)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS bookings (
+  id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  booking_id VARCHAR(50) NOT NULL UNIQUE,
+  user_id BIGINT NOT NULL,
+  show_id BIGINT NOT NULL,
+  amount_paise INT NOT NULL,
+  status VARCHAR(30) NOT NULL DEFAULT 'CREATED',
+  razorpay_order_id VARCHAR(100) NULL,
+  expires_at DATETIME(6) NOT NULL,
+  created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+  CONSTRAINT fk_bookings_user FOREIGN KEY (user_id) REFERENCES users(id),
+  CONSTRAINT fk_bookings_show FOREIGN KEY (show_id) REFERENCES shows(id),
+  INDEX idx_bookings_user (user_id, created_at),
+  INDEX idx_bookings_show (show_id, status),
+  INDEX idx_bookings_expiry (status, expires_at)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS booking_seats (
+  id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  booking_id BIGINT NOT NULL,
+  seat_id BIGINT NOT NULL,
+  created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+  CONSTRAINT fk_booking_seats_booking FOREIGN KEY (booking_id) REFERENCES bookings(id) ON DELETE CASCADE,
+  CONSTRAINT fk_booking_seats_seat FOREIGN KEY (seat_id) REFERENCES seats(id),
+  UNIQUE KEY uq_booking_seat (booking_id, seat_id),
+  INDEX idx_booking_seats_seat (seat_id)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS payments (
+  id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  booking_id BIGINT NOT NULL UNIQUE,
+  razorpay_order_id VARCHAR(100) NOT NULL,
+  razorpay_payment_id VARCHAR(100) NULL,
+  amount_paise INT NOT NULL,
+  signature VARCHAR(255) NULL,
+  status VARCHAR(30) NOT NULL DEFAULT 'CREATED',
+  created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+  CONSTRAINT fk_payments_booking FOREIGN KEY (booking_id) REFERENCES bookings(id) ON DELETE CASCADE,
+  INDEX idx_payments_order (razorpay_order_id)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS otp_verifications (
+  id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  phone VARCHAR(30) NOT NULL,
+  purpose VARCHAR(30) NOT NULL DEFAULT 'BOOKING',
+  otp_hash VARCHAR(255) NOT NULL,
+  expires_at DATETIME(6) NOT NULL,
+  verified BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  INDEX idx_otp_phone_expiry (phone, expires_at)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS owner_payment_settings (
+  owner_id BIGINT NOT NULL PRIMARY KEY,
+  upi_id VARCHAR(150) NULL,
+  qr_image_data LONGTEXT NULL,
+  created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+  CONSTRAINT fk_owner_payment_user FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
