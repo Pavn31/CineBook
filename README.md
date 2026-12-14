@@ -318,7 +318,7 @@ Potential improvements include:
 
 ## Author
 
-**Pavan Badiger**
+**Pavan Badiger**, **Manjunath Neeli**, **Parasharam Vaddar**
 
 Developer of CineBook.
 
